@@ -1,0 +1,213 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Point on Line?</title>
+    <style>
+        body { font-family: Arial, sans-serif; background: #f8f8f8; margin: 0; padding: 0; }
+        .container { max-width: 600px; margin: 40px auto; background: #fff; border-radius: 8px; box-shadow: 0 2px 8px #0001; padding: 24px; }
+        canvas { background: #f0f0f0; display: block; margin: 0 auto 24px auto; border-radius: 4px; }
+        h1 { text-align: center; }
+        .question { text-align: center; font-size: 1.2em; margin-bottom: 16px; }
+        .buttons { text-align: center; }
+        button { font-size: 1em; padding: 8px 24px; margin: 0 12px; border-radius: 4px; border: none; background: #1976d2; color: #fff; cursor: pointer; transition: background 0.2s; }
+        button:hover { background: #1565c0; }
+        .result { text-align: center; font-weight: bold; margin-top: 16px; }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <h1>Is the Point on the Line?</h1>
+        <details id="graph-expander">
+            <summary style="font-size:1.1em; cursor:pointer;">Show Graph</summary>
+            <canvas id="graph" width="400" height="400" style="margin-top:16px;"></canvas>
+        </details>
+        <div class="info" id="info" style="text-align:center; margin-bottom:10px;"></div>
+    <div class="question">Is the point on the line?</div>
+        <div class="buttons">
+            <button onclick="answer(true)">Yes</button>
+            <button onclick="answer(false)">No</button>
+        </div>
+        <div class="result" id="result"></div>
+        <div class="buttons" id="next-problem-container" style="text-align:center; display:none; margin-top:10px;">
+            <button id="next-problem-btn" onclick="nextProblem()">Next Problem</button>
+        </div>
+    </div>
+    <script>
+        // Graph settings
+        const canvas = document.getElementById('graph');
+        const ctx = canvas.getContext('2d');
+    const size = 400;
+    const margin = 40;
+    const axisMin = -10, axisMax = 10;
+    const axisRange = axisMax - axisMin;
+    const scale = (size - 2 * margin) / axisRange; // 20 units per axis
+        const infoDiv = document.getElementById('info');
+        const resultDiv = document.getElementById('result');
+
+        let m, b, px, py, onLine;
+
+        function randomProblem() {
+            // Random line: y = mx + b
+            m = Math.floor(Math.random() * 5) - 2; // slope between -2 and 2
+            b = Math.floor(Math.random() * 5) - 2; // intercept between -2 and 2
+            // Random point
+            px = Math.floor(Math.random() * 21) - 10; // x between -10 and 10
+            onLine = Math.random() < 0.5;
+            if (onLine) {
+                py = m * px + b;
+            } else {
+                py = m * px + b + (Math.random() < 0.5 ? 1 : -1) * (Math.floor(Math.random() * 3) + 1); // offset by 1-3
+            }
+            // Clamp py to axis range
+            if (py < axisMin) py = axisMin;
+            if (py > axisMax) py = axisMax;
+        }
+
+        // Draw axes and grid
+        function drawGrid() {
+            ctx.clearRect(0, 0, size, size);
+            ctx.strokeStyle = '#bbb';
+            ctx.lineWidth = 1;
+            for (let i = axisMin; i <= axisMax; i++) {
+                // Vertical grid lines
+                ctx.beginPath();
+                let x = margin + (i - axisMin) * scale;
+                ctx.moveTo(x, margin);
+                ctx.lineTo(x, size - margin);
+                ctx.stroke();
+                // Horizontal grid lines
+                ctx.beginPath();
+                let y = margin + (i - axisMin) * scale;
+                ctx.moveTo(margin, y);
+                ctx.lineTo(size - margin, y);
+                ctx.stroke();
+            }
+            // Axes
+            ctx.strokeStyle = '#333';
+            ctx.lineWidth = 2;
+            // X axis (y=0)
+            ctx.beginPath();
+            let y0 = margin + (axisMax - 0) * scale;
+            ctx.moveTo(margin, y0);
+            ctx.lineTo(size - margin, y0);
+            ctx.stroke();
+            // Y axis (x=0)
+            ctx.beginPath();
+            let x0 = margin + (0 - axisMin) * scale;
+            ctx.moveTo(x0, margin);
+            ctx.lineTo(x0, size - margin);
+            ctx.stroke();
+            // Hashes at each integer
+            ctx.strokeStyle = '#333';
+            ctx.lineWidth = 1;
+            for (let i = axisMin; i <= axisMax; i++) {
+                // X axis hashes
+                let x = margin + (i - axisMin) * scale;
+                ctx.beginPath();
+                ctx.moveTo(x, y0 - 5);
+                ctx.lineTo(x, y0 + 5);
+                ctx.stroke();
+                // Y axis hashes
+                let y = margin + (axisMax - i) * scale;
+                ctx.beginPath();
+                ctx.moveTo(x0 - 5, y);
+                ctx.lineTo(x0 + 5, y);
+                ctx.stroke();
+            }
+        }
+
+        // Convert graph coords to canvas coords
+        function toCanvas(x, y) {
+            // Map (x, y) in [-10, 10] to canvas coordinates
+            let cx = margin + (x - axisMin) * scale;
+            let cy = margin + (axisMax - y) * scale;
+            return [cx, cy];
+        }
+
+        // Draw the line
+        function drawLine() {
+            ctx.strokeStyle = '#1976d2';
+            ctx.lineWidth = 2;
+            ctx.beginPath();
+            let [x1, y1] = toCanvas(axisMin, m * axisMin + b);
+            let [x2, y2] = toCanvas(axisMax, m * axisMax + b);
+            ctx.moveTo(x1, y1);
+            ctx.lineTo(x2, y2);
+            ctx.stroke();
+        }
+
+        // Draw the point
+
+    function drawPoint() {
+        ctx.fillStyle = '#d32f2f';
+        let [x, y] = toCanvas(px, py);
+        ctx.beginPath();
+        ctx.arc(x, y, 7, 0, 2 * Math.PI);
+        ctx.fill();
+    }
+
+        function displayInfo() {
+            // Format equation
+            let mStr = m === 0 ? '' : (m === 1 ? 'x' : (m === -1 ? '-x' : m + 'x'));
+            let bStr = b === 0 ? '' : (b > 0 ? ' + ' + b : ' - ' + Math.abs(b));
+            let eqn = 'y = ' + (mStr || '0') + bStr;
+            let pt = `(${px}, ${py})`;
+            infoDiv.innerHTML = `<b>Line:</b> ${eqn} &nbsp; <b>Point:</b> ${pt}`;
+        }
+
+        function drawAll() {
+            drawGrid();
+            drawLine();
+            drawPoint();
+            displayInfo();
+            resultDiv.textContent = '';
+        }
+
+        function hideGraph() {
+            const expander = document.getElementById('graph-expander');
+            expander.open = false;
+            expander.style.display = 'none';
+        }
+        function showGraph() {
+            const expander = document.getElementById('graph-expander');
+            expander.style.display = '';
+        }
+        function newProblem() {
+            randomProblem();
+            hideGraph();
+            displayInfo();
+            resultDiv.textContent = '';
+            document.getElementById('next-problem-container').style.display = 'none';
+        }
+
+        // Answer logic
+        function answer(userSaysOnLine) {
+            if (userSaysOnLine === onLine) {
+                resultDiv.textContent = 'Correct!';
+                resultDiv.style.color = '#388e3c';
+                document.getElementById('next-problem-container').style.display = '';
+            } else {
+                resultDiv.textContent = 'Incorrect.';
+                resultDiv.style.color = '#d32f2f';
+            }
+            showGraph();
+        }
+
+        function nextProblem() {
+            newProblem();
+        }
+
+        // Only draw the graph when the expander is opened
+        document.getElementById('graph-expander').addEventListener('toggle', function(e) {
+            if (this.open) {
+                drawAll();
+            }
+        });
+
+        // Initialize first problem (but don't draw graph until opened)
+        newProblem();
+    </script>
+</body>
+</html>
